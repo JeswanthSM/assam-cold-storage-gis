@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASSAM COLD STORAGE INFRASTRUCTURE MAP | IIT Guwahati Research</title>
+  <!-- Leaflet & MarkerCluster -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --navy: #0f2942;
+      --navy-mid: #1b3b5c;
+      --blue-accent: #1d6fa5;
+      --bg-light: #f4f6f9;
+      --panel-bg: #ffffff;
+      --border: #d8e0e8;
+      --text-main: #102a43;
+      --text-muted: #486581;
+      --exact: #1b7a43;
+      --approx: #1d6fa5;
+      --district: #d97706;
+      --unlocated: #64748b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg-light);
+      color: var(--text-main);
+      line-height: 1.45;
+    }
+    header {
+      background: var(--panel-bg);
+      border-bottom: 2px solid var(--navy);
+      padding: 14px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--navy);
+      letter-spacing: 0.4px;
+    }
+    header .subtitle {
+      font-size: 0.86rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    header .source-note {
+      font-size: 0.76rem;
+      color: #627d98;
+      margin-top: 3px;
+      font-style: italic;
+    }
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      background: var(--navy);
+      color: #fff;
+      border: 1px solid var(--navy);
+      padding: 7px 12px;
+      border-radius: 4px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--navy-mid); }
+    .btn-outline {
+      background: #fff;
+      color: var(--navy);
+    }
+    .btn-outline:hover { background: #eef3f8; }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px;
+      padding: 12px 22px;
+      background: var(--bg-light);
+    }
+    .kpi-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--navy);
+      border-radius: 4px;
+      padding: 10px 12px;
+    }
+    .kpi-card.accent-green { border-top-color: var(--exact); }
+    .kpi-card.accent-amber { border-top-color: var(--district); }
+    .kpi-label {
+      font-size: 0.73rem;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .kpi-val {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--navy);
+      margin-top: 3px;
+    }
+    .kpi-sub {
+      font-size: 0.72rem;
+      color: #627d98;
+      margin-top: 2px;
+    }
+
+    /* Main Workspace */
+    .workspace {
+      display: flex;
+      min-height: 610px;
+      margin: 0 22px 16px;
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+      position: relative;
+    }
+    .sidebar {
+      width: 315px;
+      min-width: 315px;
+      background: #f9fbfd;
+      border-right: 1px solid var(--border);
+      padding: 14px;
+      overflow-y: auto;
+      max-height: 660px;
+      transition: margin-left 0.2s ease;
+    }
+    .sidebar.collapsed {
+      margin-left: -315px;
+    }
+    .sidebar h2 {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      color: var(--navy);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+      margin-bottom: 10px;
+      letter-spacing: 0.5px;
+    }
+    .control-group { margin-bottom: 13px; }
+    .control-group label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--navy);
+      margin-bottom: 4px;
+    }
+    .control-group input[type="text"],
+    .control-group input[type="number"],
+    .control-group select {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid #bcccdc;
+      border-radius: 4px;
+      font-size: 0.82rem;
+      color: var(--text-main);
+      background: #fff;
+    }
+    .cap-row {
+      display: flex;
+      gap: 6px;
+    }
+    .checkbox-list label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 400;
+      font-size: 0.8rem;
+      margin-bottom: 4px;
+      cursor: pointer;
+    }
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      display: inline-block;
+      border: 1.5px solid #fff;
+      box-shadow: 0 0 0 1px #475569;
+    }
+    .dot-exact { background: var(--exact); }
+    .dot-approx { background: var(--approx); }
+    .dot-district { background: var(--district); border-radius: 2px; }
+    .dot-unlocated { background: var(--unlocated); }
+
+    .map-wrap {
+      flex: 1;
+      position: relative;
+      min-height: 610px;
+    }
+    #map {
+      width: 100%;
+      height: 100%;
+      min-height: 610px;
+    }
+    .map-toolbar {
+      position: absolute;
+      top: 10px;
+      left: 52px;
+      z-index: 800;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .map-tool-btn {
+      background: #fff;
+      color: var(--navy);
+      border: 1px solid #9fb3c8;
+      padding: 5px 9px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      border-radius: 4px;
+      cursor: pointer;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+    }
+    .map-tool-btn:hover { background: #f0f4f8; }
+
+    .legend-box {
+      background: rgba(255,255,255,0.96);
+      border: 1px solid #bcccdc;
+      border-radius: 4px;
+      padding: 8px 10px;
+      font-size: 0.75rem;
+      line-height: 1.5;
+      color: var(--text-main);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.12);
+    }
+    .legend-title { font-weight: 700; color: var(--navy); margin-bottom: 4px; }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+
+    /* Unlocated Banner inside Map */
+    .unlocated-tray {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      z-index: 800;
+      background: rgba(255,255,255,0.95);
+      border: 1px solid #cbd5e1;
+      border-left: 4px solid var(--unlocated);
+      padding: 6px 10px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      max-width: 340px;
+    }
+
+    /* Popup Styling */
+    .popup-card { min-width: 245px; font-size: 0.8rem; }
+    .popup-card h3 {
+      font-size: 0.9rem;
+      color: var(--navy);
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 4px;
+      margin-bottom: 6px;
+    }
+    .popup-table { width: 100%; border-collapse: collapse; }
+    .popup-table td { padding: 2px 0; vertical-align: top; }
+    .popup-table td.lbl { font-weight: 600; color: #475569; width: 42%; padding-right: 6px; }
+    .badge {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 3px;
+      font-size: 0.71rem;
+      font-weight: 600;
+      color: #fff;
+    }
+    .badge-Exact { background: var(--exact); }
+    .badge-Approximate { background: var(--approx); }
+    .badge-District-level { background: var(--district); }
+    .badge-Unlocated { background: var(--unlocated); }
+    .gmaps-link {
+      display: inline-block;
+      margin-top: 7px;
+      padding: 4px 8px;
+      background: var(--blue-accent);
+      color: #fff !important;
+      text-decoration: none;
+      border-radius: 3px;
+      font-size: 0.74rem;
+      font-weight: 600;
+    }
+
+    /* Analytics & Table Section */
+    .section-wrap {
+      margin: 0 22px 22px;
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 16px 18px;
+    }
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+      margin-bottom: 14px;
+    }
+    .section-header h2 {
+      font-size: 1rem;
+      color: var(--navy);
+    }
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+      gap: 18px;
+    }
+    .chart-box {
+      border: 1px solid #e2e8f0;
+      border-radius: 4px;
+      padding: 12px;
+      background: #fcfdfe;
+    }
+    .chart-box h3 {
+      font-size: 0.85rem;
+      color: var(--navy);
+      margin-bottom: 8px;
+    }
+    .chart-canvas-wrap {
+      position: relative;
+      height: 270px;
+    }
+
+    /* Data Table */
+    .table-scroll {
+      max-height: 360px;
+      overflow: auto;
+      border: 1px solid var(--border);
+    }
+    table.data-grid {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+    }
+    table.data-grid th {
+      position: sticky;
+      top: 0;
+      background: var(--navy);
+      color: #fff;
+      text-align: left;
+      padding: 7px 8px;
+      font-weight: 600;
+    }
+    table.data-grid td {
+      padding: 6px 8px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    table.data-grid tr:hover { background: #f1f5f9; }
+    .dup-pill {
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-size: 0.7rem;
+      font-weight: 600;
+    }
+    .dup-Unique { background: #e6f4ea; color: #137333; }
+    .dup-Possible { background: #fef7e0; color: #b06000; }
+    .dup-Confirmed { background: #fce8e6; color: #c5221f; }
+    .dup-Manual { background: #e8eaed; color: #3c4043; }
+
+    @media (max-width: 860px) {
+      .workspace { flex-direction: column; }
+      .sidebar { width: 100%; min-width: 100%; max-height: none; border-right: none; border-bottom: 1px solid var(--border); }
+      .sidebar.collapsed { margin-left: 0; display: none; }
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>ASSAM COLD STORAGE INFRASTRUCTURE MAP</h1>
+    <div class="subtitle">Geographical Distribution and Storage Capacity of Cold Storage Facilities Across Assam</div>
+    <div class="source-note">Source: Assam State Designated Agency dataset (ASDAGOV / Agricultural Marketing). Facility details and capacities are subject to source-data verification.</div>
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-outline" onclick="toggleSidebar()">☰ Toggle Filters</button>
+    <button class="btn" onclick="exportCleanedCSV()">⬇ Download Cleaned CSV (87 Records)</button>
+  </div>
+</header>
+
+<!-- KPI Summary Cards -->
+<section class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Total Source Records</div>
+    <div class="kpi-val" id="kpiTotal">87</div>
+    <div class="kpi-sub">All rows retained from source Excel</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Est. Unique Facilities</div>
+    <div class="kpi-val" id="kpiUnique">53</div>
+    <div class="kpi-sub">Excludes 34 confirmed/possible duplicates</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Listed Capacity (All Filtered)</div>
+    <div class="kpi-val" id="kpiCapAll">0 MT</div>
+    <div class="kpi-sub" id="kpiCapSub">Unique-adjusted: 0 MT (valid rows only)</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Districts Represented</div>
+    <div class="kpi-val" id="kpiDistricts">0</div>
+    <div class="kpi-sub">Standardized Assam districts</div>
+  </div>
+  <div class="kpi-card accent-green">
+    <div class="kpi-label">Exact / Locality-Matched</div>
+    <div class="kpi-val" id="kpiVerified">0</div>
+    <div class="kpi-sub">Exact + Approximate locality anchors</div>
+  </div>
+  <div class="kpi-card accent-amber">
+    <div class="kpi-label">District-Level / Unlocated</div>
+    <div class="kpi-val" id="kpiUnverified">0</div>
+    <div class="kpi-sub">Requires field GPS verification</div>
+  </div>
+</section>
+
+<!-- Main Map & Control Sidebar -->
+<section class="workspace" id="workspace">
+  <aside class="sidebar" id="sidebar">
+    <h2>Filter & Layer Controls</h2>
+
+    <div class="control-group">
+      <label for="searchInput">Search Facility, Address, or District</label>
+      <input type="text" id="searchInput" placeholder="e.g., Kamrupa, Changsari, Silchar..." oninput="applyFilters()" />
+    </div>
+
+    <div class="control-group">
+      <label for="districtSelect">District (Standardized)</label>
+      <select id="districtSelect" onchange="applyFilters()">
+        <option value="ALL">All Districts (11 + Unspecified)</option>
+      </select>
+    </div>
+
+    <div class="control-group">
+      <label>Storage Capacity Range (MT)</label>
+      <div class="cap-row">
+        <input type="number" id="minCap" placeholder="Min MT" min="0" oninput="applyFilters()" />
+        <input type="number" id="maxCap" placeholder="Max MT" min="0" oninput="applyFilters()" />
+      </div>
+      <div style="margin-top:5px;">
+        <select id="capPreset" onchange="applyCapPreset()">
+          <option value="ALL">All Capacity Tiers (incl. Missing)</option>
+          <option value="VALID_ONLY">Valid Capacity Only (> 0 MT)</option>
+          <option value="SMALL">< 1,000 MT (Small / Dairy / Govt)</option>
+          <option value="MEDIUM">1,000 – 3,999 MT (Medium)</option>
+          <option value="LARGE">4,000 – 6,999 MT (Large)</option>
+          <option value="MEGA">≥ 7,000 MT (High-Capacity Hub)</option>
+          <option value="MISSING">Missing / Unreported Capacity</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <label>Location Confidence Filter</label>
+      <div class="checkbox-list">
+        <label><input type="checkbox" class="conf-cb" value="Exact" checked onchange="applyFilters()" /> <span class="dot dot-exact"></span> Exact (Verified Address/GPS)</label>
+        <label><input type="checkbox" class="conf-cb" value="Approximate" checked onchange="applyFilters()" /> <span class="dot dot-approx"></span> Approximate (Town / Locality)</label>
+        <label><input type="checkbox" class="conf-cb" value="District-level" checked onchange="applyFilters()" /> <span class="dot dot-district"></span> District-level (HQ Anchor Only)</label>
+        <label><input type="checkbox" class="conf-cb" value="Unlocated" checked onchange="applyFilters()" /> <span class="dot dot-unlocated"></span> Unlocated (No District/Coords)</label>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <label>Duplicate Review Filter</label>
+      <select id="dupSelect" onchange="applyFilters()">
+        <option value="ALL">Show All 87 Source Records</option>
+        <option value="DEDUP">Unique & Primary Records Only (53)</option>
+        <option value="Unique record">Unique record</option>
+        <option value="Possible duplicate">Possible duplicate</option>
+        <option value="Confirmed duplicate">Confirmed duplicate</option>
+        <option value="Needs manual verification">Needs manual verification</option>
+      </select>
+    </div>
+
+    <div class="control-group">
+      <label>Map Layers</label>
+      <div class="checkbox-list">
+        <label><input type="checkbox" id="layerMarkers" checked onchange="toggleLayers()" /> Cold-Storage Facilities</label>
+        <label><input type="checkbox" id="layerState" checked onchange="toggleLayers()" /> Assam State Boundary</label>
+        <label><input type="checkbox" id="layerDistricts" checked onchange="toggleLayers()" /> District Boundaries</label>
+        <label><input type="checkbox" id="layerChoropleth" checked onchange="toggleLayers()" /> District Facility Density Shading</label>
+      </div>
+    </div>
+
+    <button class="btn btn-outline" style="width:100%;" onclick="resetAllFilters()">Reset All Filters</button>
+  </aside>
+
+  <div class="map-wrap">
+    <div class="map-toolbar">
+      <button class="map-tool-btn" onclick="resetAssamExtent()">⌂ Reset Assam Extent</button>
+      <button class="map-tool-btn" onclick="toggleFullScreen()">⛶ Fullscreen Map</button>
+    </div>
+    <div id="map"></div>
+    <div class="unlocated-tray" id="unlocatedTray">
+      <strong>Unlocated Record Notice:</strong> Record <code>Sl No. 52</code> (<em>Riddi siddi cold storage</em>) lacks district and address data in the source file and is excluded from map markers until verified.
+    </div>
+  </div>
+</section>
+
+<!-- Analytics Section -->
+<section class="section-wrap">
+  <div class="section-header">
+    <h2>Analytical Charts (Dynamically Linked to Active Filters)</h2>
+    <span style="font-size:0.78rem; color:var(--text-muted);">Missing capacities are excluded from MT sums (never treated as zero).</span>
+  </div>
+  <div class="charts-grid">
+    <div class="chart-box">
+      <h3>A. District-Wise Cold Storage Record Count</h3>
+      <div class="chart-canvas-wrap"><canvas id="chartDistCount"></canvas></div>
+    </div>
+    <div class="chart-box">
+      <h3>B. District-Wise Listed Storage Capacity (MT)</h3>
+      <div class="chart-canvas-wrap"><canvas id="chartDistCap"></canvas></div>
+    </div>
+    <div class="chart-box">
+      <h3>C. Facility Distribution Across Capacity Ranges (MT)</h3>
+      <div class="chart-canvas-wrap"><canvas id="chartCapBins"></canvas></div>
+    </div>
+    <div class="chart-box">
+      <h3>D. Location Verification & Confidence Breakdown</h3>
+      <div class="chart-canvas-wrap"><canvas id="chartConfidence"></canvas></div>
+    </div>
+  </div>
+</section>
+
+<!-- Audit & Traceability Table -->
+<section class="section-wrap">
+  <div class="section-header">
+    <h2>Source Record Traceability & Duplicate Audit Register (<span id="tableCount">87</span> Records Shown)</h2>
+    <span style="font-size:0.78rem; color:var(--text-muted);">Every row maps directly to <code>Sl No.</code> in <em>Cold Storage Location in Assam.xlsx</em></span>
+  </div>
+  <div class="table-scroll">
+    <table class="data-grid">
+      <thead>
+        <tr>
+          <th>Sl No.</th>
+          <th>Facility Name</th>
+          <th>Std. District</th>
+          <th>Raw District</th>
+          <th>Capacity (MT)</th>
+          <th>Location Confidence</th>
+          <th>Duplicate Status</th>
+          <th>Verification Remarks</th>
+        </tr>
+      </thead>
+      <tbody id="auditTableBody"></tbody>
+    </table>
+  </div>
+</section>
+
+<script>
+// ============================================================================
+// 1. MASTER DATASET (ALL 87 SOURCE RECORDS PRESERVED WITH FULL AUDIT TRAIL)
+// Coordinates policy:
+// - Zero fabricated GPS coordinates.
+// - No raw lat/lon existed in the Excel sheet.
+// - Locality/Town-level coordinates are used ONLY where a specific town/village/
+//   industrial park is named in the record and labeled "Approximate".
+// - District-level records use verified Assam district HQ anchors and are
+//   explicitly labeled "District-level".
+// - Record Sl No. 52 has NaN district & address -> "Unlocated".
+// ============================================================================
+const COLD_STORAGE_DATA = [
+  { sl_no: 1, name: "Kamrupa Thanda Ghar Private Limited", raw_district: "KAMRUP", district: "Kamrup", type: "COLD STORAGE", address: "Village- Soarpara, Taluka- Chayani of Palasbari, Revenue Circle Mirza, Guwahati, Distt.- Kamrup(Assam)", pin: "Not available", capacity: 12222, lat: 26.1265, lon: 91.5038, confidence: "Approximate", geo_source: "Gazetteer locality match (Mirza / Palasbari, Kamrup)", dup_status: "Unique record", remarks: "Primary record; Sl No. 45 ('kamruptandagar pvt. Ltd.') is a spelling variant duplicate." },
+  { sl_no: 2, name: "Shree Niwas Cold Storage", raw_district: "Nagaon", district: "Nagaon", type: "COLD STORAGE", address: "Village-Buragaon, Muaza- Kaki, Post-Jurapukhuri, Dist-Nagaon (Assam)", pin: "Not available", capacity: 10000, lat: 26.0124, lon: 92.9562, confidence: "Approximate", geo_source: "Gazetteer locality match (Kaki / Lanka-Hojai belt, Nagaon)", dup_status: "Unique record", remarks: "Full village/mouza address present; falls in Hojai administrative subdivision." },
+  { sl_no: 3, name: "Himalaya Cold Storage", raw_district: "BARPETA", district: "Barpeta", type: "COLD STORAGE", address: "Village-Nizdamka, PO-Sorbhog, Dist-Barpeta (Assam)", pin: "Not available", capacity: 10000, lat: 26.4952, lon: 90.8825, confidence: "Approximate", geo_source: "Gazetteer locality match (Sorbhog, Barpeta)", dup_status: "Unique record", remarks: "Complete PO/village address provided." },
+  { sl_no: 4, name: "DHARAMPAL SATYAPAL LIMITED", raw_district: "Guwahati", district: "Kamrup Metropolitan", type: "COLD STORAGE", address: "M/S DHARAMPAL SATYAPAL LIMITED, S.O.S GARAL ROAD , ( NEAR GUWAHATI LGBI AIRPORT) , VILLAGE MIRZAPUR , MOUZA: RAMCHARANI, AZARA, GUWAHATI-781017, ASSAM", pin: "781017", capacity: 9000, lat: 26.1132, lon: 91.6085, confidence: "Approximate", geo_source: "Gazetteer locality match (Azara / LGBI Airport Road, Guwahati)", dup_status: "Unique record", remarks: "PIN 781017 extracted from address; landmark near LGBI Airport." },
+  { sl_no: 5, name: "Mahabir Cold Storage Pvt Ltd", raw_district: "Tinsukia", district: "Tinsukia", type: "COLD STORAGE", address: "Village- Tda, Taluka- Tinsukia, Distt.- Tunisukia (Assam)", pin: "Not available", capacity: 7455, lat: 27.4922, lon: 95.3537, confidence: "Approximate", geo_source: "Gazetteer town match (Tinsukia)", dup_status: "Unique record", remarks: "Primary record; Sl No. 41 (no cap) and Sl No. 103 (7000 MT) are possible/confirmed duplicates." },
+  { sl_no: 6, name: "Krishna Cold Storage", raw_district: "KAMRUP", district: "Kamrup", type: "COLD STORAGE", address: "Village-Gauripur, Taluka-North Guwahati, Dist-Kamrup (Assam)", pin: "Not available", capacity: 6165, lat: 26.2248, lon: 91.6932, confidence: "Approximate", geo_source: "Gazetteer locality match (Gauripur, North Guwahati)", dup_status: "Unique record", remarks: "Primary record; Sl No. 49 ('krishna cold storage', amingaon) is a possible duplicate." },
+  { sl_no: 7, name: "RIVER COLD STORAGE LLP", raw_district: "Cachar", district: "Cachar", type: "COLD STORAGE", address: "Ramnagar, Khelma, Silchar, Mouza Tarapur, Dist Cachar, Assam– 788125", pin: "788125", capacity: 5500, lat: 24.8385, lon: 92.7654, confidence: "Approximate", geo_source: "Gazetteer locality match (Ramnagar / Tarapur, Silchar)", dup_status: "Unique record", remarks: "PIN 788125 extracted; Sl No. 48 is a duplicate without capacity." },
+  { sl_no: 8, name: "Maa Tara Cold Storage", raw_district: "Cachar", district: "Cachar", type: "COLD STORAGE", address: "Village-Ambicapur Part-V, Taluka-Silchar, Dist-Cachar (Assam)", pin: "Not available", capacity: 5467, lat: 24.8194, lon: 92.8012, confidence: "Approximate", geo_source: "Gazetteer locality match (Ambicapur, Silchar)", dup_status: "Unique record", remarks: "Primary record; Sl No. 47 ('Maatara cold storage') is a duplicate." },
+  { sl_no: 9, name: "Hojai Cold Storage", raw_district: "Nagaon", district: "Nagaon", type: "COLD STORAGE", address: "Village- Dhanuhar Basti, Taluka- Hojai, Distt.- Nagaon (Assam)", pin: "Not available", capacity: 5371, lat: 26.0021, lon: 92.8485, confidence: "Approximate", geo_source: "Gazetteer town match (Hojai)", dup_status: "Unique record", remarks: "Source lists Nagaon (pre-bifurcation Hojai district)." },
+  { sl_no: 10, name: "Riddhi Siddhi Freezing & Storage", raw_district: "Tinsukia", district: "Tinsukia", type: "COLD STORAGE", address: "Village-Patia Pathar Gaon, Taluka & Dist-Tinsukia (Assam)", pin: "Not available", capacity: 5200, lat: 27.4810, lon: 95.3680, confidence: "Approximate", geo_source: "Gazetteer locality match (Patia Pathar, Tinsukia)", dup_status: "Unique record", remarks: "Primary record; Sl No. 52 ('Riddi siddi cold storage') likely refers to this entity." },
+  { sl_no: 11, name: "Dey's Cold Storage Pvt Ltd", raw_district: "KARIMGANJ", district: "Karimganj", type: "COLD STORAGE", address: "Village- Patel Nagar, P.O - Kanishail, Taluka- Karimganj, Distt- Karimganj (Assam)", pin: "Not available", capacity: 5100, lat: 24.8642, lon: 92.3585, confidence: "Approximate", geo_source: "Gazetteer locality match (Kanishail, Karimganj)", dup_status: "Unique record", remarks: "Distinct from Dey's Coldstorage in Hailakandi (Sl No. 14)." },
+  { sl_no: 12, name: "Suniti Prova Cold Storage", raw_district: "SONITPUR", district: "Sonitpur", type: "COLD STORAGE", address: "Village-Gingia, Taluka-Biswanath Chariali, Dist-Sonitpur (Assam)", pin: "Not available", capacity: 5085, lat: 26.7435, lon: 93.2248, confidence: "Approximate", geo_source: "Gazetteer locality match (Gingia, Biswanath)", dup_status: "Unique record", remarks: "Source lists Sonitpur (now Biswanath district)." },
+  { sl_no: 13, name: "Barak Coldstorage, Badarpur", raw_district: "KARIMGANJ", district: "Karimganj", type: "Multipurpose", address: "Not available", pin: "Not available", capacity: 5000, lat: 24.8698, lon: 92.5965, confidence: "Approximate", geo_source: "Gazetteer town match (Badarpur, Karimganj)", dup_status: "Unique record", remarks: "Town name embedded in Storage Name; duplicated at Sl No. 111." },
+  { sl_no: 14, name: "Dey's Coldstorage (P) Ltd,Halaikundi", raw_district: "HALAIKUNDI", district: "Hailakandi", type: "Multipurpose", address: "Not available", pin: "Not available", capacity: 5000, lat: 24.6845, lon: 92.5642, confidence: "District-level", geo_source: "District HQ anchor (Hailakandi)", dup_status: "Unique record", remarks: "Raw district misspelled 'HALAIKUNDI'; duplicated at Sl No. 107 & Sl No. 51." },
+  { sl_no: 15, name: "Global Entrade", raw_district: "Guwahati", district: "Kamrup Metropolitan", type: "F&V", address: "Not available", pin: "Not available", capacity: 5000, lat: 26.1445, lon: 91.7362, confidence: "District-level", geo_source: "City/District anchor (Guwahati, Kamrup Metro)", dup_status: "Unique record", remarks: "Fruits & Vegetables facility; street address missing." },
+  { sl_no: 16, name: "Halaikundi Veg Co-op Society Ltd,Halai kundi", raw_district: "HALAIKUNDI", district: "Hailakandi", type: "Multipurpose", address: "Not available", pin: "Not available", capacity: 5000, lat: 24.6880, lon: 92.5680, confidence: "District-level", geo_source: "District HQ anchor (Hailakandi)", dup_status: "Unique record", remarks: "Duplicated at Sl No. 105." },
+  { sl_no: 17, name: "Kay Dee Cold Storage, Ltd,Ramnagar,Silchar", raw_district: "NORTH  CACHER", district: "Cachar", type: "Multipurpose", address: "Not available", pin: "Not available", capacity: 5000, lat: 24.8350, lon: 92.7680, confidence: "Approximate", geo_source: "Gazetteer locality match (Ramnagar, Silchar)", dup_status: "Unique record", remarks: "Source mislabels district as 'NORTH CACHER' despite 'Ramnagar, Silchar' (Cachar); duplicated at Sl No. 40 & 63." },
+  { sl_no: 18, name: "North East Cold Storage, Lokhra, Guwahati", raw_district: "KAMRUP", district: "Kamrup Metropolitan", type: "Multipurpose", address: "Not available", pin: "Not available", capacity: 5000, lat: 26.1185, lon: 91.7482, confidence: "Approximate", geo_source: "Gazetteer locality match (Lokhra, Guwahati)", dup_status: "Unique record", remarks: "Locality 'Lokhra' mapped to Kamrup Metro; duplicated at Sl No. 97." },
+  { sl_no: 19, name: "Reliable Coldstorage (P) Ltd,Changsarai,Guwahati", raw_district: "KAMRUP", district: "Kamrup", type: "Multipurpose", address: "Not available", pin: "Not available", capacity: 5000, lat: 26.2865, lon: 91.6985, confidence: "Approximate", geo_source: "Gazetteer locality match (Changsari, Kamrup)", dup_status: "Unique record", remarks: "Locality 'Changsarai' (Changsari) in North Kamrup; duplicated at Sl No. 75." },
+  { sl_no: 20, name: "Sri Lalit Coldstorage (P) Ltd,Silchar", raw_district: "NORTH  CACHER", district: "Cachar", type: "Multipurpose", address: "Not available", pin: "Not available", capacity: 5000, lat: 24.8333, lon: 92.7789, confidence: "Approximate", geo_source: "Gazetteer town match (Silchar, Cachar)", dup_status: "Unique record", remarks: "Source mislabels district 'NORTH CACHER' for Silchar; duplicated at Sl No. 46 & 65." },
+  { sl_no: 21, name: "North East Central Coldstorage,Kaliabore", raw_district: "NOGAON", district: "Nagaon", type: "Multipurpose", address: "Not available", pin: "Not available", capacity: 4500, lat: 26.5352, lon: 92.9345, confidence: "Approximate", geo_source: "Gazetteer locality match (Kaliabor, Nagaon)", dup_status: "Unique record", remarks: "Raw district 'NOGAON'; duplicated at Sl No. 115." },
+  { sl_no: 22, name: "SHUBHAM HIMGHAR", raw_district: "KAMRUP", district: "Kamrup", type: "CA STORAGE", address: "ASIDC FOOD PROCESSING PARK, CHATABARI, CHAYGAON, KAMRUP RURAL (ASSAM)", pin: "Not available", capacity: 4146, lat: 26.0385, lon: 91.3842, confidence: "Approximate", geo_source: "Gazetteer industrial park match (ASIDC Food Park, Chaygaon)", dup_status: "Unique record", remarks: "Controlled Atmosphere (CA) storage at Chaygaon Food Park." },
+  { sl_no: 23, name: "Co-op Cold Storage, Nalbari", raw_district: "NALBARI", district: "Nalbari", type: "Multipurpose", address: "Not available", pin: "Not available", capacity: 4000, lat: 26.4446, lon: 91.4412, confidence: "District-level", geo_source: "District HQ anchor (Nalbari)", dup_status: "Unique record", remarks: "Duplicated at Sl No. 99." },
+  { sl_no: 24, name: "Dep Jyoti Ice & Coldstorage (P) Ltd,Dimru Guri", raw_district: "NOGAON", district: "Nagaon", type: "Multipurpose", address: "Not available", pin: "Not available", capacity: 4000, lat: 26.3315, lon: 92.6625, confidence: "Approximate", geo_source: "Gazetteer locality match (Dimaruguri, Nagaon)", dup_status: "Unique record", remarks: "Duplicated at Sl No. 117." },
+  { sl_no: 25, name: "Indraprastha Coldstorage(P) Ltd,Bhairabpad, Tejpur", raw_district: "SONITPUR", district: "Sonitpur", type: "Multipurpose", address: "Not available", pin: "Not available", capacity: 4000, lat: 26.6528, lon: 92.7926, confidence: "Approximate", geo_source: "Gazetteer locality match (Bhairabpad, Tezpur)", dup_status: "Unique record", remarks: "Duplicated at Sl No. 109." },
+  { sl_no: 26, name: "Balajee Cold Storage, Dergaon", raw_district: "GOLAGHAT", district: "Golaghat", type: "Multipurpose", address: "Not available", pin: "Not available", capacity: 3600, lat: 26.6982, lon: 93.9745, confidence: "Approximate", geo_source: "Gazetteer town match (Dergaon, Golaghat)", dup_status: "Unique record", remarks: "Duplicated at Sl No. 73." },
+  { sl_no: 27, name: "E-appliances", raw_district: "Guwahati", district: "Kamrup Metropolitan", type: "F&V", address: "Not available", pin: "Not available", capacity: 3100, lat: 26.1510, lon: 91.7420, confidence: "District-level", geo_source: "City/District anchor (Guwahati, Kamrup Metro)", dup_status: "Unique record", remarks: "F&V storage; address missing." },
+  { sl_no: 28, name: "Co-op Cold Storage, Barpeta", raw_district: "BARPETA", district: "Barpeta", type: "Multipurpose", address: "Not available", pin: "Not available", capacity: 3000, lat: 26.3229, lon: 91.0063, confidence: "District-level", geo_source: "District HQ anchor (Barpeta)", dup_status: "Unique record", remarks: "Duplicated at Sl No. 61." },
+  { sl_no: 29, name: "Co-op Cold Storage, Raui", raw_district: "NOGAON", district: "Nagaon", type: "Multipurpose", address: "Not available", pin: "Not available", capacity: 3000, lat: 26.3480, lon: 92.6838, confidence: "District-level", geo_source: "District HQ anchor (Nagaon)", dup_status: "Unique record", remarks: "'Raui' likely Raha (Nagaon); duplicated at Sl No. 119." },
+  { sl_no: 30, name: "Citra Coldstorage, Changsarai, Guwahati", raw_district: "KAMRUP", district: "Kamrup", type: "Multipurpose", address: "Not available", pin: "Not available", capacity: 2666, lat: 26.2830, lon: 91.6950, confidence: "Approximate", geo_source: "Gazetteer locality match (Changsari, Kamrup)", dup_status: "Unique record", remarks: "Duplicated at Sl No. 77." },
+  { sl_no: 31, name: "Krisna Asscts Coldstorage,Khanpara,Guwahati", raw_district: "KAMRUP", district: "Kamrup Metropolitan", type: "Multipurpose", address: "Not available", pin: "Not available", capacity: 2500, lat: 26.1215, lon: 91.8195, confidence: "Approximate", geo_source: "Gazetteer locality match (Khanapara, Guwahati)", dup_status: "Unique record", remarks: "Khanapara lies in Kamrup Metropolitan; duplicated at Sl No. 79." },
+  { sl_no: 32, name: "Co-op Cold Storage, Golak Ganj", raw_district: "KARIMGANJ", district: "Dhubri", type: "Multipurpose", address: "Not available", pin: "Not available", capacity: 2400, lat: 26.1035, lon: 89.8265, confidence: "Approximate", geo_source: "Gazetteer town match (Golakganj, Dhubri)", dup_status: "Needs manual verification", remarks: "District anomaly: Source lists KARIMGANJ, but Golakganj is in Dhubri district. Duplicated at Sl No. 113." },
+  { sl_no: 33, name: "Eden Coldstorage(P) Ltd, Khanpara, Guwahati", raw_district: "KAMRUP", district: "Kamrup Metropolitan", type: "Multipurpose", address: "Not available", pin: "Not available", capacity: 2400, lat: 26.1240, lon: 91.8220, confidence: "Approximate", geo_source: "Gazetteer locality match (Khanapara, Guwahati)", dup_status: "Unique record", remarks: "Duplicated at Sl No. 81." },
+  { sl_no: 34, name: "Tinsukia Cold Storage, Assam Cold Storage", raw_district: "TINSUKIA", district: "Tinsukia", type: "Multipurpose", address: "Not available", pin: "Not available", capacity: 2200, lat: 27.4950, lon: 95.3600, confidence: "District-level", geo_source: "District HQ anchor (Tinsukia)", dup_status: "Unique record", remarks: "Duplicated at Sl No. 101." },
+  { sl_no: 35, name: "Gokhani Cold Storage, Dhubri", raw_district: "DHUBRI", district: "Dhubri", type: "Multipurpose", address: "Not available", pin: "Not available", capacity: 2000, lat: 26.0207, lon: 89.9743, confidence: "District-level", geo_source: "District HQ anchor (Dhubri)", dup_status: "Unique record", remarks: "Duplicated at Sl No. 71." },
+  { sl_no: 36, name: "Kamrup Cold Storage Co, Zoo Road, Guawati - 5", raw_district: "KAMRUP", district: "Kamrup Metropolitan", type: "Multipurpose", address: "Not available", pin: "781005", capacity: 1800, lat: 26.1685, lon: 91.7785, confidence: "Approximate", geo_source: "Gazetteer locality match (RG Baruah / Zoo Road, Guwahati)", dup_status: "Unique record", remarks: "PIN 781005 inferred from 'Guawati - 5'; duplicated at Sl No. 91." },
+  { sl_no: 37, name: "Town Milk Supply Scheme, Khanpara, Guawati - 22", raw_district: "KAMRUP", district: "Kamrup Metropolitan", type: "Multipurpose", address: "Not available", pin: "781022", capacity: 1250, lat: 26.1202, lon: 91.8240, confidence: "Approximate", geo_source: "Gazetteer locality match (Khanapara, Guwahati)", dup_status: "Unique record", remarks: "PIN 781022 inferred from 'Guawati - 22'; duplicated at Sl No. 85." },
+  { sl_no: 38, name: "Singhimari Cold Storage, Singhimari", raw_district: "KAMRUP", district: "Kamrup", type: "Multipurpose", address: "Not available", pin: "Not available", capacity: 500, lat: 26.2625, lon: 91.5742, confidence: "Approximate", geo_source: "Gazetteer locality match (Singimari / Hajo-Sualkuchi belt, Kamrup)", dup_status: "Unique record", remarks: "Duplicated at Sl No. 43 & 95." },
+  { sl_no: 39, name: "Warehouse Cum Cold Storage, Burnihat", raw_district: "KAMRUP", district: "Kamrup Metropolitan", type: "Multipurpose", address: "Not available", pin: "Not available", capacity: 500, lat: 26.0525, lon: 91.8742, confidence: "Approximate", geo_source: "Gazetteer locality match (Byrnihat / Burnihat border)", dup_status: "Unique record", remarks: "Duplicated at Sl No. 93." },
+  { sl_no: 40, name: "Kay dee Cold Storage", raw_district: "NORTH  CACHER", district: "Cachar", type: "COLD STORAGE", address: "Not available", pin: "Not available", capacity: null, lat: 24.8355, lon: 92.7685, confidence: "Approximate", geo_source: "Matched to Sl No. 17 (Ramnagar, Silchar)", dup_status: "Confirmed duplicate", remarks: "Duplicate entry of Sl No. 17 without capacity." },
+  { sl_no: 41, name: "Mahabir Cold Storage", raw_district: "Tinsukia", district: "Tinsukia", type: "COLD STORAGE", address: "Not available", pin: "Not available", capacity: null, lat: 27.4922, lon: 95.3537, confidence: "District-level", geo_source: "District HQ anchor (Tinsukia)", dup_status: "Confirmed duplicate", remarks: "Duplicate entry of Sl No. 5 without capacity." },
+  { sl_no: 42, name: "karnitara cold storage", raw_district: "tinsukia assam", district: "Tinsukia", type: "COLD STORAGE", address: "Not available", pin: "Not available", capacity: null, lat: 27.4900, lon: 95.3510, confidence: "District-level", geo_source: "District HQ anchor (Tinsukia)", dup_status: "Unique record", remarks: "Distinct facility name in Tinsukia; capacity unreported." },
+  { sl_no: 43, name: "Singimary cold storage", raw_district: "KAMRUP", district: "Kamrup", type: "COLD STORAGE", address: "Not available", pin: "Not available", capacity: null, lat: 26.2625, lon: 91.5742, confidence: "Approximate", geo_source: "Gazetteer locality match (Singimari, Kamrup)", dup_status: "Confirmed duplicate", remarks: "Spelling variant duplicate of Sl No. 38 without capacity." },
+  { sl_no: 44, name: "sunrise traders", raw_district: "Vijaynagar, guwahati", district: "Kamrup", type: "COLD STORAGE", address: "Not available", pin: "Not available", capacity: null, lat: 26.1158, lon: 91.5015, confidence: "Approximate", geo_source: "Gazetteer locality match (Vijoynagar / Palasbari, Kamrup)", dup_status: "Unique record", remarks: "Locality 'Vijaynagar' embedded in District column; capacity unreported." },
+  { sl_no: 45, name: "kamruptandagar pvt. Ltd.", raw_district: "KAMRUP", district: "Kamrup", type: "COLD STORAGE", address: "Not available", pin: "Not available", capacity: null, lat: 26.1265, lon: 91.5038, confidence: "Approximate", geo_source: "Matched to Sl No. 1 (Mirza/Palasbari, Kamrup)", dup_status: "Confirmed duplicate", remarks: "Phonetic spelling duplicate of Sl No. 1 ('Kamrupa Thanda Ghar Private Limited')." },
+  { sl_no: 46, name: "Lalit cold storage", raw_district: "silchar", district: "Cachar", type: "COLD STORAGE", address: "Not available", pin: "Not available", capacity: null, lat: 24.8333, lon: 92.7789, confidence: "Approximate", geo_source: "Gazetteer town match (Silchar)", dup_status: "Confirmed duplicate", remarks: "Short-name duplicate of Sl No. 20 ('Sri Lalit Coldstorage (P) Ltd,Silchar')." },
+  { sl_no: 47, name: "Maatara cold storage", raw_district: "silchar", district: "Cachar", type: "COLD STORAGE", address: "Not available", pin: "Not available", capacity: null, lat: 24.8194, lon: 92.8012, confidence: "Approximate", geo_source: "Gazetteer locality match (Ambicapur, Silchar)", dup_status: "Confirmed duplicate", remarks: "Duplicate of Sl No. 8 ('Maa Tara Cold Storage')." },
+  { sl_no: 48, name: "River cold storage LLP", raw_district: "silchar", district: "Cachar", type: "COLD STORAGE", address: "Not available", pin: "Not available", capacity: null, lat: 24.8385, lon: 92.7654, confidence: "Approximate", geo_source: "Gazetteer locality match (Ramnagar, Silchar)", dup_status: "Confirmed duplicate", remarks: "Exact name duplicate of Sl No. 7 ('RIVER COLD STORAGE LLP')." },
+  { sl_no: 49, name: "krishna cold storage", raw_district: "amingaon, guwahati", district: "Kamrup", type: "COLD STORAGE", address: "Not available", pin: "Not available", capacity: null, lat: 26.1852, lon: 91.6685, confidence: "Approximate", geo_source: "Gazetteer locality match (Amingaon, North Guwahati)", dup_status: "Possible duplicate", remarks: "Amingaon is adjacent to Gauripur (Sl No. 6); flagged as possible duplicate." },
+  { sl_no: 50, name: "Green field cold storage", raw_district: "Tinsukia", district: "Tinsukia", type: "COLD STORAGE", address: "Not available", pin: "Not available", capacity: null, lat: 27.4930, lon: 95.3560, confidence: "District-level", geo_source: "District HQ anchor (Tinsukia)", dup_status: "Unique record", remarks: "Unique facility name; capacity unreported." },
+  { sl_no: 51, name: "Dey Cold storage", raw_district: "Hailakandi", district: "Hailakandi", type: "COLD STORAGE", address: "Not available", pin: "Not available", capacity: null, lat: 24.6845, lon: 92.5642, confidence: "District-level", geo_source: "District HQ anchor (Hailakandi)", dup_status: "Confirmed duplicate", remarks: "Duplicate of Sl No. 14 ('Dey's Coldstorage (P) Ltd,Halaikundi')." },
+  { sl_no: 52, name: "Riddi siddi cold storage", raw_district: "Not available", district: "Unspecified", type: "COLD STORAGE", address: "Not available", pin: "Not available", capacity: null, lat: null, lon: null, confidence: "Unlocated", geo_source: "Unlocated (District missing in source)", dup_status: "Possible duplicate", remarks: "Missing district & address in source; likely duplicate of Sl No. 10 in Tinsukia." },
+  { sl_no: 53, name: "Slaughter-house", raw_district: "Guwahati", district: "Kamrup Metropolitan", type: "COLD STORAGE", address: "Not available", pin: "Not available", capacity: null, lat: 26.1480, lon: 91.7390, confidence: "District-level", geo_source: "City/District anchor (Guwahati, Kamrup Metro)", dup_status: "Needs manual verification", remarks: "Generic facility label; capacity and street address missing." },
+  { sl_no: 54, name: "Ascold Logistics & Cold Chain Solutions", raw_district: "Guwahati", district: "Kamrup Metropolitan", type: "COLD STORAGE", address: "Not available", pin: "Not available", capacity: null, lat: 26.1420, lon: 91.7340, confidence: "District-level", geo_source: "City/District anchor (Guwahati, Kamrup Metro)", dup_status: "Unique record", remarks: "Unique logistics cold chain operator; capacity unreported." },
+  { sl_no: 55, name: "North East Cold Solutions", raw_district: "Guwahati", district: "Kamrup Metropolitan", type: "COLD STORAGE", address: "Not available", pin: "Not available", capacity: null, lat: 26.1460, lon: 91.7410, confidence: "District-level", geo_source: "City/District anchor (Guwahati, Kamrup Metro)", dup_status: "Possible duplicate", remarks: "Check whether distinct from Sl No. 18 ('North East Cold Storage, Lokhra,
